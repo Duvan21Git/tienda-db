@@ -1,0 +1,158 @@
+PS C:\Users\HP\Desktop\tienda-db> psql -U postgres -d tienda
+Password for user postgres: 
+
+psql (18.1)
+WARNING: Console code page (850) differs from Windows code page (1252)
+         8-bit characters might not work correctly. See psql reference
+         page "Notes for Windows users" for details.
+Type "help" for help.
+
+tienda=# SELECT * FROM pedidos WHERE total > 50000;
+ id | cliente_id |           fecha            |   total                                                                                     
+----+------------+----------------------------+-----------
+  1 |          1 | 2026-12-10 14:06:03.506779 | 150000.00
+  2 |          1 | 2026-12-10 14:06:03.506779 |  80000.50
+(2 rows)
+
+
+tienda=# SELECT * FROM pedidos ORDER BY total DESC;
+ id | cliente_id |           fecha            |   total                                                                                     
+----+------------+----------------------------+-----------
+  1 |          1 | 2026-12-10 14:06:03.506779 | 150000.00
+  2 |          1 | 2026-12-10 14:06:03.506779 |  80000.50
+  3 |          2 | 2026-12-10 14:06:03.506779 |  45000.00
+(3 rows)
+
+
+tienda=# SELECT COUNT(*) FROM pedidos;
+ count                                                                                                                                      
+-------
+     3
+(1 row)
+
+
+tienda=# SELECT SUM(total) FROM pedidos;
+    sum                                                                                                                                     
+-----------
+ 275000.50
+(1 row)
+
+
+tienda=# SELECT c.nombre, COUNT(p.id) AS num_pedidos, SUM(p.total) AS gastado
+tienda-# FROM clientes c
+tienda-# JOIN pedidos p ON p.cliente_id = c.id
+tienda-# GROUP BY c.nombre;
+   nombre   | num_pedidos |  gastado                                                                                                        
+------------+-------------+-----------
+ Ana Gómez  |           2 | 230000.50
+ Luis Pérez |           1 |  45000.00
+(2 rows)
+
+
+tienda=# UPDATE envios
+tienda-# SET estado = 'enviado', fecha_envio = NOW()
+tienda-# WHERE id = 2;
+UPDATE 1
+tienda=# SELECT * FROM envios WHERE id = 2;
+ id | pedido_id |       direccion        | estado  |        fecha_envio                                                                     
+----+-----------+------------------------+---------+----------------------------
+  2 |         2 | Calle 10 #5-20, Bogotá | enviado | 2026-12-10 14:16:34.267582
+(1 row)
+
+
+tienda=# DELETE FROM envios WHERE id = 2;
+DELETE 1
+tienda=# BEGIN;
+BEGIN
+tienda=*# UPDATE envios SET estado = 'entregado' WHERE id = 1;
+UPDATE 1
+tienda=*# SELECT * FROM envios;
+ id | pedido_id |       direccion        |  estado   | fecha_envio                                                                          
+----+-----------+------------------------+-----------+-------------
+  1 |         1 | Calle 10 #5-20, Bogotá | entregado | 
+(1 row)
+
+
+tienda=*# ROLLBACK;
+ROLLBACK
+tienda=# SELECT * FROM envios;
+ id | pedido_id |       direccion        | estado  | fecha_envio                                                                            
+----+-----------+------------------------+---------+-------------
+  1 |         1 | Calle 10 #5-20, Bogotá | enviado | 
+(1 row)
+
+
+tienda=# INSERT INTO envios (pedido_id, direccion, estado)
+tienda-# VALUES (2, 'Calle 10 #5-20, Bogotá', 'pendiente');
+INSERT 0 1
+tienda=# CREATE INDEX idx_pedidos_cliente ON pedidos(cliente_id);
+CREATE INDEX
+tienda=# \d pedidos
+                                        Table "public.pedidos"                                                                              
+   Column   |            Type             | Collation | Nullable |               Default               
+------------+-----------------------------+-----------+----------+-------------------------------------
+ id         | integer                     |           | not null | nextval('pedidos_id_seq'::regclass)
+ cliente_id | integer                     |           | not null | 
+ fecha      | timestamp without time zone |           |          | now()
+ total      | numeric(10,2)               |           | not null | 
+Indexes:
+    "pedidos_pkey" PRIMARY KEY, btree (id)
+    "idx_pedidos_cliente" btree (cliente_id)
+Foreign-key constraints:
+    "pedidos_cliente_id_fkey" FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+Referenced by:
+    TABLE "envios" CONSTRAINT "envios_pedido_id_fkey" FOREIGN KEY (pedido_id) REFERENCES pedidos(id)
+
+
+tienda=# SELECT * FROM envios;
+ id | pedido_id |       direccion        |  estado   | fecha_envio                                                                          
+----+-----------+------------------------+-----------+-------------
+  1 |         1 | Calle 10 #5-20, Bogotá | enviado   | 
+  3 |         2 | Calle 10 #5-20, Bogotá | pendiente | 
+(2 rows)
+
+
+tienda=# SELECT *
+tienda-# FROM envios e
+tienda-# JOIN pedidos p ON p.id = e.pedido_id;
+ id | pedido_id |       direccion        |  estado   | fecha_envio | id | cliente_id |           fecha            |   total                 
+----+-----------+------------------------+-----------+-------------+----+------------+----------------------------+-----------
+  1 |         1 | Calle 10 #5-20, Bogotá | enviado   |             |  1 |          1 | 2026-12-10 14:06:03.506779 | 150000.00
+  3 |         2 | Calle 10 #5-20, Bogotá | pendiente |             |  2 |          1 | 2026-12-10 14:06:03.506779 |  80000.50
+(2 rows)
+
+
+tienda=# SELECT *
+tienda-# FROM envios e
+tienda-# JOIN pedidos p ON p.id = e.pedido_id
+tienda-# JOIN clientes c ON c.id = p.cliente_id;
+ id | pedido_id |       direccion        |  estado   | fecha_envio | id | cliente_id |           fecha            |   total   | id |  nombre   |     email      
+----+-----------+------------------------+-----------+-------------+----+------------+----------------------------+-----------+----+-----------+----------------
+  1 |         1 | Calle 10 #5-20, Bogotá | enviado   |             |  1 |          1 | 2026-12-10 14:06:03.506779 | 150000.00 |  1 | Ana Gómez | ana@correo.com
+  3 |         2 | Calle 10 #5-20, Bogotá | pendiente |             |  2 |          1 | 2026-12-10 14:06:03.506779 |  80000.50 |  1 | Ana Gómez | ana@correo.com
+(2 rows)
+
+
+tienda=# SELECT c.nombre, e.direccion, e.estado
+tienda-# FROM envios e
+tienda-# JOIN pedidos p ON p.id = e.pedido_id
+tienda-# JOIN clientes c ON c.id = p.cliente_id;
+  nombre   |       direccion        |  estado                                                                                               
+-----------+------------------------+-----------
+ Ana Gómez | Calle 10 #5-20, Bogotá | enviado
+ Ana Gómez | Calle 10 #5-20, Bogotá | pendiente
+(2 rows)
+
+
+tienda=# SELECT c.nombre, e.direccion, e.estado
+tienda-# FROM envios e
+tienda-# JOIN pedidos p ON p.id = e.pedido_id
+tienda-# JOIN clientes c ON c.id = p.cliente_id
+tienda-# WHERE e.estado = 'pendiente';
+  nombre   |       direccion        |  estado                                                                                               
+-----------+------------------------+-----------
+ Ana Gómez | Calle 10 #5-20, Bogotá | pendiente
+(1 row)
+
+
+tienda=# 

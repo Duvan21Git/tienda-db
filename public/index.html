@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Envíos de la tienda</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; max-width: 900px; }
+    h1, h2 { margin-bottom: 12px; }
+    form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 32px; }
+    input, select, button { padding: 8px 10px; font-size: 14px; }
+    button { cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 10px; text-align: left; }
+    th { background: #f0f0f0; }
+  </style>
+</head>
+<body>
+  <h1>Envíos de la tienda</h1>
+
+  <h2>Nuevo pedido</h2>
+  <form id="formulario">
+    <select id="cliente" required></select>
+    <input type="number" id="total" placeholder="Total" step="0.01" required>
+    <input type="text" id="direccion" placeholder="Dirección" required>
+    <button type="submit">Crear pedido</button>
+  </form>
+
+  <h2>Lista de envíos</h2>
+  <table>
+    <thead>
+      <tr><th>Cliente</th><th>Total</th><th>Dirección</th><th>Estado</th></tr>
+    </thead>
+    <tbody id="tabla"></tbody>
+  </table>
+
+  <script>
+    // Evita que texto con caracteres como < o > se interprete como HTML
+    function escapar(texto) {
+      const div = document.createElement('div');
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+
+    async function cargarEnvios() {
+      const respuesta = await fetch('/api/envios');
+      const envios = await respuesta.json();
+      const tabla = document.getElementById('tabla');
+      tabla.innerHTML = '';
+
+      envios.forEach(e => {
+        tabla.innerHTML += `
+          <tr>
+            <td>${escapar(e.nombre)}</td>
+            <td>$${escapar(e.total)}</td>
+            <td>${escapar(e.direccion)}</td>
+            <td>${escapar(e.estado)}</td>
+          </tr>`;
+      });
+    }
+
+    async function cargarClientes() {
+      const respuesta = await fetch('/api/clientes');
+      const clientes = await respuesta.json();
+      const select = document.getElementById('cliente');
+
+      clientes.forEach(c => {
+        select.innerHTML += `<option value="${c.id}">${escapar(c.nombre)}</option>`;
+      });
+    }
+
+    document.getElementById('formulario').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+
+      const datos = {
+        cliente_id: document.getElementById('cliente').value,
+        total: document.getElementById('total').value,
+        direccion: document.getElementById('direccion').value,
+      };
+
+      const respuesta = await fetch('/api/pedidos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+      });
+
+      if (respuesta.ok) {
+        document.getElementById('formulario').reset();
+        cargarEnvios();
+      } else {
+        alert('No se pudo crear el pedido');
+      }
+    });
+
+    cargarClientes();
+    cargarEnvios();
+  </script>
+</body>
+</html>
