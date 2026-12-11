@@ -5,34 +5,55 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Envíos de la tienda</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 40px; max-width: 900px; }
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 40px 16px;
+      min-height: 100vh;
+      background-image: url('fondo.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
+    .contenido {
+      background: rgba(255, 255, 255, 0.92);
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px;
+      border-radius: 10px;
+    }
     h1, h2 { margin-bottom: 12px; }
     form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 32px; }
     input, select, button { padding: 8px 10px; font-size: 14px; }
     button { cursor: pointer; }
+    .tabla-scroll { overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; }
     th, td { border: 1px solid #ccc; padding: 10px; text-align: left; }
     th { background: #f0f0f0; }
   </style>
 </head>
 <body>
-  <h1>Envíos de la tienda</h1>
+  <div class="contenido">
+    <h1>Envíos de la tienda</h1>
 
-  <h2>Nuevo pedido</h2>
-  <form id="formulario">
-    <select id="cliente" required></select>
-    <input type="number" id="total" placeholder="Total" step="0.01" required>
-    <input type="text" id="direccion" placeholder="Dirección" required>
-    <button type="submit">Crear pedido</button>
-  </form>
+    <h2>Nuevo pedido</h2>
+    <form id="formulario">
+      <select id="cliente" required></select>
+      <input type="number" id="total" placeholder="Total" step="0.01" required>
+      <input type="text" id="direccion" placeholder="Dirección" required>
+      <button type="submit">Crear pedido</button>
+    </form>
 
-  <h2>Lista de envíos</h2>
-  <table>
-    <thead>
-      <tr><th>Cliente</th><th>Total</th><th>Dirección</th><th>Estado</th></tr>
-    </thead>
-    <tbody id="tabla"></tbody>
-  </table>
+    <h2>Lista de envíos</h2>
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr><th>Cliente</th><th>Total</th><th>Dirección</th><th>Estado</th></tr>
+        </thead>
+        <tbody id="tabla"></tbody>
+      </table>
+    </div>
+  </div>
 
   <script>
     // Evita que texto con caracteres como < o > se interprete como HTML
