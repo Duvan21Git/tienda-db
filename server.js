@@ -5,13 +5,20 @@ const { Pool } = require('pg');
 const app = express();
 app.use(express.json());
 
-const pool = new Pool({
-  user: process.env.DB_USER,
-  host: process.env.DB_HOST,
-  database: process.env.DB_NAME,
-  password: process.env.DB_PASSWORD,
-  port: process.env.DB_PORT,
-});
+// En la nube (Render) existe DATABASE_URL: una sola dirección con todo.
+// En tu computador se usan las variables separadas del archivo .env.
+const pool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false },
+    })
+  : new Pool({
+      user: process.env.DB_USER,
+      host: process.env.DB_HOST,
+      database: process.env.DB_NAME,
+      password: process.env.DB_PASSWORD,
+      port: process.env.DB_PORT,
+    });
 
 // Sirve los archivos de la carpeta "public"
 app.use(express.static('public'));
@@ -81,6 +88,8 @@ app.post('/api/pedidos', async (req, res) => {
   }
 });
 
-app.listen(3000, () => {
-  console.log('Servidor en http://localhost:3000');
+// La plataforma decide el puerto: lo lee de PORT. En tu PC usa 3000.
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Servidor escuchando en el puerto ${PORT}`);
 });
