@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS envios (
     pedido_id INTEGER NOT NULL REFERENCES pedidos(id),
     direccion VARCHAR(200) NOT NULL,
     estado VARCHAR(20) DEFAULT 'pendiente',
-    fecha_envio TIMESTAMP
+    fecha_envio TIMESTAMP,
+    fecha_entrega TIMESTAMP,
+    recibido_por VARCHAR(100)
 );
 
 CREATE INDEX IF NOT EXISTS idx_pedidos_cliente ON pedidos(cliente_id);
@@ -28,5 +30,6 @@ CREATE INDEX IF NOT EXISTS idx_envios_pedido ON envios(pedido_id);
 -- Datos de ejemplo para que el menú de clientes no salga vacío
 INSERT INTO clientes (nombre, email) VALUES
 ('Ana Gomez', 'ana@correo.com'),
-('Luis Perez', 'luis@correo.com')
+('Luis Perez', 'luis@correo.com'),
+('Duvan Hurtado', 'duvan@correo.com')
 ON CONFLICT (email) DO NOTHING;

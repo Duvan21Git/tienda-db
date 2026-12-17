@@ -16,20 +16,47 @@
       background-attachment: fixed;
     }
     .contenido {
-      background: rgba(255, 255, 255, 0.92);
-      max-width: 900px;
+      background: rgba(255, 255, 255, 0.94);
+      max-width: 1000px;
       margin: 0 auto;
       padding: 24px;
       border-radius: 10px;
     }
     h1, h2 { margin-bottom: 12px; }
-    form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 32px; }
+    form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
     input, select, button { padding: 8px 10px; font-size: 14px; }
     button { cursor: pointer; }
+
+    /* Filtros con contador */
+    .filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .filtro {
+      border: 1px solid #bbb; background: #fff; border-radius: 20px;
+      padding: 8px 14px; font-weight: bold;
+    }
+    .filtro.activo { background: #1F3A5F; color: #fff; border-color: #1F3A5F; }
+
     .tabla-scroll { overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; }
-    th, td { border: 1px solid #ccc; padding: 10px; text-align: left; }
+    th, td { border: 1px solid #ccc; padding: 10px; text-align: left; vertical-align: top; }
     th { background: #f0f0f0; }
+
+    .insignia {
+      display: inline-block; padding: 3px 10px; border-radius: 12px;
+      font-size: 13px; font-weight: bold; white-space: nowrap;
+    }
+    .insignia.pendiente { background: #fff3cd; color: #7a5200; }
+    .insignia.enviado   { background: #d6e8fb; color: #0b4a8f; }
+    .insignia.entregado { background: #d9f2df; color: #176b2f; }
+
+    .seguimiento { font-size: 12.5px; color: #444; line-height: 1.5; }
+    .recibio { font-weight: bold; color: #176b2f; }
+
+    .btn-avanzar { background: #0b5cad; color: #fff; border: 0; border-radius: 6px; }
+    .btn-entregar { background: #1a7f37; color: #fff; border: 0; border-radius: 6px; }
+    .btn-avanzar:disabled, .btn-entregar:disabled { opacity: .5; cursor: wait; }
+    .completado { color: #176b2f; font-weight: bold; }
+    .mapa { display: inline-block; margin-top: 6px; font-size: 13px; }
+    .vacio { text-align: center; color: #666; padding: 24px; }
   </style>
 </head>
 <body>
@@ -40,15 +67,20 @@
     <form id="formulario">
       <select id="cliente" required></select>
       <input type="number" id="total" placeholder="Total" step="0.01" required>
-      <input type="text" id="direccion" placeholder="Dirección" required>
+      <input type="text" id="direccion" placeholder="Dirección completa con ciudad" size="34" required>
       <button type="submit">Crear pedido</button>
     </form>
 
-    <h2>Lista de envíos</h2>
+    <h2>Seguimiento de envíos</h2>
+    <div class="filtros" id="filtros"></div>
+
     <div class="tabla-scroll">
       <table>
         <thead>
-          <tr><th>Cliente</th><th>Total</th><th>Dirección</th><th>Estado</th></tr>
+          <tr>
+            <th>Cliente</th><th>Total</th><th>Dirección</th>
+            <th>Estado</th><th>Seguimiento</th><th>Acción</th>
+          </tr>
         </thead>
         <tbody id="tabla"></tbody>
       </table>
@@ -56,6 +88,11 @@
   </div>
 
   <script>
+    let envios = [];
+    let filtroActual = 'todos';
+
+    const ETIQUETA = { pendiente: 'Pendiente', enviado: 'En camino', entregado: 'Entregado' };
+
     // Evita que texto con caracteres como < o > se interprete como HTML
     function escapar(texto) {
       const div = document.createElement('div');
@@ -63,32 +100,126 @@
       return div.innerHTML;
     }
 
+    function fecha(f) {
+      return new Date(f).toLocaleString('es-CO', {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+      });
+    }
+
+    function seguimiento(e) {
+      let html = `<div>Pedido: ${fecha(e.fecha_pedido)}</div>`;
+      if (e.fecha_envio) html += `<div>Salió: ${fecha(e.fecha_envio)}</div>`;
+      if (e.fecha_entrega) {
+        html += `<div>Entregado: ${fecha(e.fecha_entrega)}</div>`;
+        html += `<div class="recibio">Recibió: ${escapar(e.recibido_por || 'sin dato')}</div>`;
+      }
+      return html;
+    }
+
+    function accion(e) {
+      if (e.estado === 'pendiente') {
+        return `<button class="btn-avanzar" data-id="${e.id}" data-estado="pendiente">Marcar en camino</button>`;
+      }
+      if (e.estado === 'enviado') {
+        return `<button class="btn-entregar" data-id="${e.id}" data-estado="enviado">Marcar entregado</button>`;
+      }
+      return '<span class="completado">✔ Completado</span>';
+    }
+
+    function enlaceMapa(direccion) {
+      const url = 'https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(direccion);
+      return `<a class="mapa" href="${url}" target="_blank" rel="noopener">Ver en el mapa</a>`;
+    }
+
+    function dibujarFiltros() {
+      const cuenta = (estado) => envios.filter(e => e.estado === estado).length;
+      const opciones = [
+        ['todos', `Todos (${envios.length})`],
+        ['pendiente', `Pendientes (${cuenta('pendiente')})`],
+        ['enviado', `En camino (${cuenta('enviado')})`],
+        ['entregado', `Entregados (${cuenta('entregado')})`],
+      ];
+      document.getElementById('filtros').innerHTML = opciones.map(([valor, texto]) =>
+        `<button class="filtro ${valor === filtroActual ? 'activo' : ''}" data-filtro="${valor}">${texto}</button>`
+      ).join('');
+    }
+
+    function dibujarTabla() {
+      const lista = filtroActual === 'todos'
+        ? envios
+        : envios.filter(e => e.estado === filtroActual);
+      const tabla = document.getElementById('tabla');
+
+      if (lista.length === 0) {
+        tabla.innerHTML = '<tr><td colspan="6" class="vacio">No hay envíos en esta categoría</td></tr>';
+        return;
+      }
+
+      tabla.innerHTML = lista.map(e => `
+        <tr>
+          <td>${escapar(e.nombre)}</td>
+          <td>$${escapar(e.total)}</td>
+          <td>${escapar(e.direccion)}<br>${enlaceMapa(e.direccion)}</td>
+          <td><span class="insignia ${escapar(e.estado)}">${ETIQUETA[e.estado] || escapar(e.estado)}</span></td>
+          <td class="seguimiento">${seguimiento(e)}</td>
+          <td>${accion(e)}</td>
+        </tr>`).join('');
+    }
+
     async function cargarEnvios() {
       const respuesta = await fetch('/api/envios');
-      const envios = await respuesta.json();
-      const tabla = document.getElementById('tabla');
-      tabla.innerHTML = '';
-
-      envios.forEach(e => {
-        tabla.innerHTML += `
-          <tr>
-            <td>${escapar(e.nombre)}</td>
-            <td>$${escapar(e.total)}</td>
-            <td>${escapar(e.direccion)}</td>
-            <td>${escapar(e.estado)}</td>
-          </tr>`;
-      });
+      envios = await respuesta.json();
+      dibujarFiltros();
+      dibujarTabla();
     }
 
     async function cargarClientes() {
       const respuesta = await fetch('/api/clientes');
       const clientes = await respuesta.json();
       const select = document.getElementById('cliente');
-
       clientes.forEach(c => {
         select.innerHTML += `<option value="${c.id}">${escapar(c.nombre)}</option>`;
       });
     }
+
+    // Clic en los filtros
+    document.getElementById('filtros').addEventListener('click', (evento) => {
+      const filtro = evento.target.dataset.filtro;
+      if (!filtro) return;
+      filtroActual = filtro;
+      dibujarFiltros();
+      dibujarTabla();
+    });
+
+    // Clic en los botones de acción de la tabla
+    document.getElementById('tabla').addEventListener('click', async (evento) => {
+      const boton = evento.target;
+      if (!boton.dataset.id) return;
+
+      let cuerpo = {};
+      if (boton.dataset.estado === 'enviado') {
+        const quien = prompt('¿Quién recibió el pedido?');
+        if (quien === null) return;               // canceló
+        if (!quien.trim()) {
+          alert('Debes escribir el nombre de quien recibió el pedido');
+          return;
+        }
+        cuerpo = { recibido_por: quien.trim() };
+      }
+
+      boton.disabled = true;
+      const respuesta = await fetch(`/api/envios/${boton.dataset.id}/avanzar`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cuerpo),
+      });
+
+      if (!respuesta.ok) {
+        const error = await respuesta.json();
+        alert(error.error || 'No se pudo actualizar el envío');
+      }
+      cargarEnvios();
+    });
 
     document.getElementById('formulario').addEventListener('submit', async (evento) => {
       evento.preventDefault();
