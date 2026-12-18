@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión · Control de entregas</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
+      font-family: "Segoe UI", system-ui, Arial, sans-serif;
+      background: #12263F url('fondo.jpg') center / cover no-repeat fixed;
+    }
+    .tarjeta {
+      width: 100%; max-width: 380px; background: rgba(255,255,255,.96);
+      border-radius: 14px; padding: 32px 28px; box-shadow: 0 20px 50px rgba(0,0,0,.35);
+    }
+    .marca { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #5b6b7f; margin: 0 0 6px; }
+    h1 { margin: 0 0 22px; font-size: 24px; color: #12263F; }
+    label { display: block; font-size: 14px; font-weight: 600; color: #2b3a4d; margin-bottom: 14px; }
+    input {
+      width: 100%; margin-top: 6px; padding: 11px 12px; font-size: 15px;
+      border: 1px solid #c6cfda; border-radius: 8px;
+    }
+    input:focus { outline: 2px solid #1f6feb; border-color: #1f6feb; }
+    button {
+      width: 100%; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer;
+      color: #fff; background: #12263F; border: 0; border-radius: 8px; margin-top: 4px;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    .error { min-height: 20px; margin: 0 0 10px; font-size: 14px; color: #b42318; font-weight: 600; }
+    .nota { margin: 18px 0 0; font-size: 12.5px; color: #5b6b7f; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="tarjeta">
+    <p class="marca">Tienda</p>
+    <h1>Control de entregas</h1>
+
+    <form id="formulario">
+      <label>Correo
+        <input type="email" id="email" autocomplete="username" required autofocus>
+      </label>
+      <label>Contraseña
+        <input type="password" id="password" autocomplete="current-password" required>
+      </label>
+      <p class="error" id="error" role="alert"></p>
+      <button type="submit" id="entrar">Iniciar sesión</button>
+    </form>
+
+    <p class="nota">Acceso solo para personal autorizado.</p>
+  </main>
+
+  <script>
+    // Si ya hay una sesión activa, ir directo al panel
+    fetch('/api/yo').then((r) => { if (r.ok) location.href = '/'; });
+
+    document.getElementById('formulario').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const error = document.getElementById('error');
+      const boton = document.getElementById('entrar');
+      error.textContent = '';
+      boton.disabled = true;
+
+      try {
+        const respuesta = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value,
+          }),
+        });
+        if (respuesta.ok) {
+          location.href = '/';
+          return;
+        }
+        const datos = await respuesta.json().catch(() => ({}));
+        error.textContent = datos.error || 'No se pudo iniciar la sesión';
+      } catch (e) {
+        error.textContent = 'No hay conexión con el servidor';
+      }
+      boton.disabled = false;
+      document.getElementById('password').value = '';
+      document.getElementById('password').focus();
+    });
+  </script>
+</body>
+</html>
